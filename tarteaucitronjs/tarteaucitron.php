@@ -1,14 +1,15 @@
 <?php
 /*
-Plugin Name: tarteaucitron.io
+Plugin Name: tarteaucitron.io – Cookie Banner & GDPR Consent Management
 Plugin URI: https://tarteaucitron.io/
-Description: Compliant and accessible cookie banner
-Version: 1.34.0
+Description: Add a customizable cookie banner and manage GDPR consent with tarteaucitron.io CMP. Automatic service detection and Google Consent Mode v2 support.
+Version: 1.35.0
 Text Domain: tarteaucitronjs
 Domain Path: /languages/
 Author: Amauri
-Author URI: https://tarteaucitron.io/
-Licence: GPLv2
+Author URI: https://amauri.io/en/
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 */
 
 defined( 'ABSPATH' ) or die( 'No script kiddies please!' );
