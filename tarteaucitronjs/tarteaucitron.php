@@ -3,7 +3,7 @@
 Plugin Name: tarteaucitron.io – Cookie Banner & GDPR Consent Management
 Plugin URI: https://tarteaucitron.io/
 Description: Add a customizable cookie banner and manage GDPR consent with tarteaucitron.io CMP. Automatic service detection and Google Consent Mode v2 support.
-Version: 1.35.0
+Version: 1.38.0
 Text Domain: tarteaucitronjs
 Domain Path: /languages/
 Author: Amauri
@@ -194,6 +194,48 @@ function tarteaucitronNeedSubscription() {
     $deadline = 1735689600;
     $currentDate = time();
     return $currentDate >= $deadline;
+}
+
+add_action('wp_head', 'tarteaucitron_compat_divi', 1);
+
+function tarteaucitron_compat_divi() {
+
+    if (!defined('ET_BUILDER_VERSION') && !defined('ET_CORE_VERSION')) {
+        return;
+    }
+
+    ?>
+    <style id="tarteaucitron-compat-divi-css">
+        .et_pb_video .et_pb_video_box {
+            height: auto;
+            display: inline-block;
+            line-height: initial;
+        }
+    </style>
+
+    <script id="tarteaucitron-compat-divi-js">
+        document.addEventListener('youtube_allowed', function () {
+            document.querySelectorAll(
+                '.et_pb_video iframe[data-src*="youtube.com/"],' +
+                '.et_pb_video iframe[data-src*="youtube-nocookie.com/"]'
+            ).forEach(function (el) {
+                var src = el.getAttribute('data-src');
+
+                try {
+                    var url = new URL(src, document.baseURI);
+
+                    if (
+                        url.protocol === 'https:' &&
+                        /^(www\.)?youtube(-nocookie)?\.com$/.test(url.hostname)
+                    ) {
+                        el.setAttribute('src', url.href);
+                        el.removeAttribute('data-src');
+                    }
+                } catch (e) {}
+            });
+        });
+    </script>
+    <?php
 }
 
 // Autoptimize minification
