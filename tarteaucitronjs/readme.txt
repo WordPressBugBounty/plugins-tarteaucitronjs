@@ -239,6 +239,9 @@ Manage your banner configuration, design themes and consent statistics through y
 
 == Changelog ==
 
+= 1.39.0 =
+* Better domain name detection
+
 = 1.38.0 =
 * Improved compatibility with YouTube videos embedded through Divi.
 * Over 50 ready-to-use consent interface themes now available in tarteaucitron.io Pro.

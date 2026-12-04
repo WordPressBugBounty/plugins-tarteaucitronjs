@@ -3,7 +3,7 @@
 Plugin Name: tarteaucitron.io – Cookie Banner & GDPR Consent Management
 Plugin URI: https://tarteaucitron.io/
 Description: Add a customizable cookie banner and manage GDPR consent with tarteaucitron.io CMP. Automatic service detection and Google Consent Mode v2 support.
-Version: 1.38.0
+Version: 1.39.0
 Text Domain: tarteaucitronjs
 Domain Path: /languages/
 Author: Amauri
@@ -21,6 +21,75 @@ define( 'TARTEAUCITRON_PATH'       		, realpath( plugin_dir_path( TARTEAUCITRON_
 add_action( 'init', 'tarteaucitron_load_textdomain' );
 function tarteaucitron_load_textdomain() {
     load_plugin_textdomain( 'tarteaucitronjs', false, TARTEAUCITRON_PATH . '/languages' ); 
+}
+
+function tac_get_domain() {
+    $mode = get_option('tarteaucitronDomainMode', 'legacy');
+
+    $home = wp_parse_url(home_url(), PHP_URL_HOST);
+    $server = $_SERVER['SERVER_NAME'] ?? '';
+
+    if ($mode === 'home') {
+        return $home ?: $server;
+    }
+
+    return $server ?: $home;
+}
+
+function tac_domain_migration() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    if (get_option('tarteaucitronDomainMode', 'legacy') === 'home') {
+        return;
+    }
+
+    $home = wp_parse_url(home_url(), PHP_URL_HOST);
+    $server = $_SERVER['SERVER_NAME'] ?? '';
+
+    if (!$home || !$server || strcasecmp($home, $server) === 0) {
+        return;
+    }
+
+    $url = wp_nonce_url(
+            admin_url('admin-post.php?action=tac_migrate_domain'),
+            'tac_migrate_domain'
+    );
+
+    echo '<p>';
+    echo esc_html(sprintf(
+            __('The current domain (%s) differs from the WordPress domain (%s).', 'tarteaucitron'),
+            $server,
+            $home
+    ));
+    echo '</p>';
+
+    echo '<a class="button button-secondary" href="'.esc_url($url).'">';
+    echo esc_html(sprintf(
+            __('Switch to %s', 'tarteaucitron'),
+            $home
+    ));
+    echo '</a>';
+}
+
+add_action('admin_post_tac_migrate_domain', 'tac_migrate_domain');
+
+function tac_migrate_domain() {
+    if (!current_user_can('manage_options')) {
+        wp_die('Forbidden', '', ['response' => 403]);
+    }
+
+    check_admin_referer('tac_migrate_domain');
+
+    if (!wp_parse_url(home_url(), PHP_URL_HOST)) {
+        wp_die('Invalid domain');
+    }
+
+    update_option('tarteaucitronDomainMode', 'home');
+
+    wp_safe_redirect(wp_get_referer() ?: admin_url());
+    exit;
 }
 
 /** SECURITY FIX **/
@@ -83,7 +152,7 @@ function tarteaucitron_load_widget() {
 function tarteaucitron_post($query, $needLogin = 1) {
     $query .= '&langWP='.substr(get_locale(), 0, 2);
     if ($needLogin == 1) {
-        $query .= '&uuid='.tac_sanitize(get_option('tarteaucitronUUID'), 'uuid').'&token='.tac_sanitize(get_option('tarteaucitronToken'), 'token').'&website='.$_SERVER['SERVER_NAME'];
+        $query .= '&uuid='.tac_sanitize(get_option('tarteaucitronUUID'), 'uuid').'&token='.tac_sanitize(get_option('tarteaucitronToken'), 'token').'&website='.tac_get_domain();
     }
 
 	parse_str($query, $query_array);
@@ -117,7 +186,7 @@ add_action('wp_head', 'tarteaucitronForceLocale', 1);
 function tarteaucitronForceLocale() {
     if (is_admin() || isset($_GET['fl_builder']) || tac_sanitize(get_option('tarteaucitronUUID'), 'uuid') == "") {return;}
 
-    $domain = $_SERVER['SERVER_NAME'];
+    $domain = tac_get_domain();
 
     echo '<link rel="dns-prefetch" href="//cdntag.tarteaucitron.io">';
     echo '<link rel="preconnect" href="https://cdntag.tarteaucitron.io" crossorigin="">';
@@ -266,3 +335,14 @@ add_filter('sgo_js_minify_exclude', 'tarteaucitron_js_exclude');
 add_filter('flying_press_exclude_from_minify:js', 'tarteaucitron_js_exclude');
 add_filter('flying_press_exclude_from_defer:js', 'tarteaucitron_js_exclude');
 add_filter('wpassetcleanup_exclude_loaded_js', 'tarteaucitron_js_exclude');
+
+register_activation_hook(__FILE__, 'tac_activation');
+
+function tac_activation() {
+    add_option(
+            'tarteaucitronDomainMode',
+            tac_sanitize(get_option('tarteaucitronUUID'), 'uuid') == ''
+                    ? 'home'
+                    : 'legacy'
+    );
+}
